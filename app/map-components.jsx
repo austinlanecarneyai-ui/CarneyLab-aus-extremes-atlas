@@ -757,6 +757,7 @@ function PotTab({ station, fidelity, accent }) {
 
   const W = 520, H = 170;
   const daily = pot.daily;
+  if (!daily.length) return <div style={{ color: "#999", fontStyle: "italic", fontSize: 12, padding: "12px 0" }}>No data available</div>;
   const step = 7;
   const series = [];
   for (let i = 0; i < daily.length; i += step) series.push(daily[i]);
@@ -1160,6 +1161,7 @@ function RainPotView({ station, fidelity, accent }) {
 
   const W = 520, H = 170;
   const daily = pot.daily;
+  if (!daily.length) return <div style={{ color: "#999", fontStyle: "italic", fontSize: 12, padding: "12px 0" }}>No data available</div>;
   const minYr = daily[0].year, maxYr = daily[daily.length - 1].year;
   const maxR = Math.max(...daily.map((d) => d.rain), 1);
   const xScale = (year, doy) => (((year - minYr) * 365 + doy) / ((maxYr - minYr + 1) * 365)) * (W - 40) + 30;
