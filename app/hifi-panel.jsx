@@ -175,7 +175,7 @@ function MeanTrendChart({ history, gev, valueKey, accent }) {
   const y = (v) => M.t + (1 - (v - yLo) / (yHi - yLo)) * innerH;
 
   let muLine = null;
-  if (gev.ns) {
+  if (gev && gev.ns) {
     muLine = history.map((h) => {
       const muCov = gev.ns.covName === "Niño 3.4"
         ? window.nino34Annual(h.year)
@@ -351,13 +351,39 @@ function OverviewTab({ station, dataMode }) {
     : window.gevFit(station),
     [station.id, isRain]);
 
+  // All hooks must be called unconditionally before any early return.
   const todayN34Year = useMemoP(() => latestNino34Year(), []);
   const todayN34 = useMemoP(() => window.nino34Annual(todayN34Year), [todayN34Year]);
   const todayYear = isRain ? todayN34Year : latestStationYear(history);
 
-  const levels = useMemoP(() => returnLevelsAt(gev,
-    { year: todayYear, n34: todayN34 }),
+  const levels = useMemoP(() => gev ? returnLevelsAt(gev,
+    { year: todayYear, n34: todayN34 }) : [],
     [gev, todayYear, todayN34]);
+
+  if (!gev) {
+    return (
+      <div style={{ padding: "14px 18px 18px" }}>
+        <SectionLabel top={0}>
+          {isRain ? "Annual maximum daily rainfall" : "Annual maximum temperature"} · {unit}
+        </SectionLabel>
+        <MeanTrendChart history={history} gev={null} valueKey={valueKey} accent={accent} />
+        <div style={{ marginTop: 14, padding: "10px 14px",
+          background: T.bgInset, borderRadius: 4,
+          borderLeft: `3px solid ${T.inkFaint}` }}>
+          <div style={{ fontFamily: T.mono, fontSize: 10, color: T.inkSoft,
+            letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 4 }}>
+            No model available
+          </div>
+          <div style={{ fontFamily: T.serif, fontSize: 12,
+            color: T.inkMid, lineHeight: 1.5 }}>
+            Fewer than {window.MIN_GEV_YEARS} complete years of annual maxima are
+            available for this station after applying the data-quality filter.
+            Return levels and model statistics cannot be computed reliably.
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   let caption;
   if (!gev.ns) {

@@ -1,4 +1,4 @@
-// data.jsx — Loads real BoM production data and exposes the same window-level
+﻿// data.jsx — Loads real BoM production data and exposes the same window-level
 // API as the original synthetic seed module. Data is preprocessed by
 // scripts/build-data.py and emitted as JSON under app/data/.
 //
@@ -144,13 +144,14 @@ function rainAnnualMaxHistoryFor(station) {
 // Rule: "compare each vs base". Each more-complex candidate is LR-tested
 // against the stationary base (m0) using the accumulated df (m1 vs m0 df=1,
 // m2 vs m0 df=2). The most complex model whose vs-base LRT is significant
-// at α=0.05 is picked — m2 can therefore win even if the m0→m1 step on its
+// at α=0.10 is picked — m2 can therefore win even if the m0→m1 step on its
 // own was not significant. Each cascade entry stores both `lrtP` (step vs
 // previous level) and `lrtPvsBase` (step vs stationary, accumulated df) so
 // the panel can surface the decision path transparently.
 // ════════════════════════════════════════════════════════════════════════════
 
-const ALPHA = 0.05;
+const ALPHA_LRT = 0.10;
+const ALPHA_GOF = 0.05;
 
 // Anchor calendar year for mixed-distribution return-level windows. Mirror
 // of fit-check.py::CURRENT_YEAR. Bump when the project ages.
@@ -195,9 +196,9 @@ function _selectGevTemp(values, years, n34) {
 
   // Compare-each-vs-base: prefer the most complex significant model.
   let chosen, fit;
-  if (m2 && p20 != null && p20 < ALPHA) {
+  if (m2 && p20 != null && p20 < ALPHA_LRT) {
     chosen = "loc-trend+scale-n34"; fit = m2;
-  } else if (m1 && p10 != null && p10 < ALPHA) {
+  } else if (m1 && p10 != null && p10 < ALPHA_LRT) {
     chosen = "loc-trend"; fit = m1;
   } else {
     chosen = "stationary"; fit = m0;
@@ -233,9 +234,9 @@ function _selectGevRain(values, n34) {
   }
 
   let chosen, fit;
-  if (m2 && p20 != null && p20 < ALPHA) {
+  if (m2 && p20 != null && p20 < ALPHA_LRT) {
     chosen = "loc-n34+scale-n34"; fit = m2;
-  } else if (m1 && p10 != null && p10 < ALPHA) {
+  } else if (m1 && p10 != null && p10 < ALPHA_LRT) {
     chosen = "loc-n34"; fit = m1;
   } else {
     chosen = "stationary"; fit = m0;
@@ -284,7 +285,7 @@ function _selectGpdTemp(daily) {
                    lrtP: p, lrtPvsBase: p });
   }
   let chosen, fit;
-  if (m1 && cascade[1].lrtP != null && cascade[1].lrtP < ALPHA) {
+  if (m1 && cascade[1].lrtP != null && cascade[1].lrtP < ALPHA_LRT) {
     chosen = "scale-n34"; fit = m1;
   } else {
     chosen = "stationary"; fit = m0 || { sigma: 1, xi: 0, ll: 0, aic: 0 };
@@ -340,7 +341,7 @@ function _selectGpdRain(daily) {
                    lrtP: p, lrtPvsBase: p });
   }
   let chosen, fit;
-  if (m1 && cascade[1].lrtP != null && cascade[1].lrtP < ALPHA) {
+  if (m1 && cascade[1].lrtP != null && cascade[1].lrtP < ALPHA_LRT) {
     chosen = "scale-n34"; fit = m1;
   } else {
     chosen = "stationary"; fit = m0 || { sigma: 1, xi: 0.1, ll: 0, aic: 0 };
@@ -557,12 +558,12 @@ function _mixedDistReturnLevels(model, fit, yearRef, opts) {
   };
 }
 
-// KS/AD goodness-of-fit flag at α=ALPHA. Mirrors fit-check.py::gof_flag —
+// KS/AD goodness-of-fit flag at α=ALPHA_GOF. Mirrors fit-check.py::gof_flag —
 // surfaced via _packGev / _packGpd so consumers (the app, downstream
 // tooling) can read a single decision without re-checking p-values.
 function _gofFlag(ks, ad) {
-  const ksFail = !!(ks && ks.p != null && ks.p < ALPHA);
-  const adFail = !!(ad && ad.p != null && ad.p < ALPHA);
+  const ksFail = !!(ks && ks.p != null && ks.p < ALPHA_GOF);
+  const adFail = !!(ad && ad.p != null && ad.p < ALPHA_GOF);
   const parts = [];
   if (ksFail) parts.push("ks");
   if (adFail) parts.push("ad");
@@ -571,7 +572,7 @@ function _gofFlag(ks, ad) {
     ad_fail: adFail,
     fail:    ksFail || adFail,
     fail_reason: parts.join("+"),
-    alpha:   ALPHA,
+    alpha:   ALPHA_GOF,
   };
 }
 
@@ -748,15 +749,11 @@ function _packGpd(sel, kind /* "temp" | "rain" */, station) {
 // bubble does not execute these; they are surface-only.
 // ══════════════════════════════════════════════════════════════════════════
 
+const MIN_GEV_YEARS = 10;
+
 function gevFit(station) {
   const hist = window.tempHistoryFor(station);
-  if (!hist.length) {
-    return {
-      mu: 40, sigma: 1.5, xi: 0,
-      returnLevels: [], theta: station.ei,
-      cascade: [], model: "stationary",
-    };
-  }
+  if (hist.length < MIN_GEV_YEARS) return null;
   const values = hist.map((h) => h.tmax);
   const years = hist.map((h) => h.year);
   const n34 = hist.map((h) => window.nino34Annual(h.year));
@@ -766,13 +763,7 @@ function gevFit(station) {
 
 function rainGevFit(station) {
   const hist = window.rainAnnualMaxHistoryFor(station);
-  if (!hist.length) {
-    return {
-      mu: 50, sigma: 20, xi: 0.1,
-      returnLevels: [], theta: 0.5,
-      cascade: [], model: "stationary",
-    };
-  }
+  if (hist.length < MIN_GEV_YEARS) return null;
   const values = hist.map((h) => h.rmax);
   const n34 = hist.map((h) => window.nino34Annual(h.year));
   const sel = _selectGevRain(values, n34);
@@ -819,6 +810,7 @@ function rainThetaFast(station) {
 }
 
 Object.assign(window, {
+  MIN_GEV_YEARS,
   gevFit,
   potFit,
   rainGevFit,

@@ -1,4 +1,4 @@
-﻿// Hi-fi shell: top bar, filter strip, station rail, footer for the
+// Hi-fi shell: top bar, filter strip, station rail, footer for the
 // Australia Weather Stations product in scientific-institutional style.
 
 const { useState: useStateS, useMemo: useMemoS } = React;

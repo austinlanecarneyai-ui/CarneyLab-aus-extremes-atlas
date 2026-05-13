@@ -1,4 +1,4 @@
-// Hi-fi map for the Australia weather product.
+﻿// Hi-fi map for the Australia weather product.
 // Real Australian state geometry (public-domain GeoJSON, hand-simplified)
 // projected from WGS84 lon/lat into the map's viewBox. Stations are
 // re-projected to match using the same transform.
@@ -570,9 +570,10 @@ function BorderBubbles({ pathD, color }) {
           <circle r="3.2" fill={color} fillOpacity="0.9">
             <animateMotion
               dur={`${dur}s`}
+              begin={offset ? `-${(dur * offset).toFixed(1)}s` : "0s"}
               repeatCount="indefinite"
               rotate="auto"
-              keyPoints={`${offset};${(offset + 1).toFixed(3)}`}
+              keyPoints="0;1"
               keyTimes="0;1"
               calcMode="linear"
             >
@@ -583,9 +584,10 @@ function BorderBubbles({ pathD, color }) {
           <circle r="1.2" fill="#fff" fillOpacity="0.95">
             <animateMotion
               dur={`${dur}s`}
+              begin={offset ? `-${(dur * offset).toFixed(1)}s` : "0s"}
               repeatCount="indefinite"
               rotate="auto"
-              keyPoints={`${offset};${(offset + 1).toFixed(3)}`}
+              keyPoints="0;1"
               keyTimes="0;1"
               calcMode="linear"
             >
